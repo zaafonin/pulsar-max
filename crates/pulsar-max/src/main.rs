@@ -176,7 +176,6 @@ async fn run(data_dir: &Path) -> u8 {
         .ok();
     let wake_ids: Vec<String> = spotter.iter().map(|_| WAKE_WORD_ID.to_owned()).collect();
     let cfg = ApiConfig {
-        port: API_PORT,
         wake_words: wake_ids
             .iter()
             .map(|id| WakeWordInfo {
@@ -195,9 +194,10 @@ async fn run(data_dir: &Path) -> u8 {
         key_path: Some(data_dir.join("api.key")),
         ..ApiConfig::default()
     };
-    let Ok((api, mut api_events)) = pulsar_esphome::spawn(id, cfg) else {
+    let Ok(listener) = pulsar_esphome::bind(API_PORT) else {
         return 1;
     };
+    let (api, mut api_events) = pulsar_esphome::spawn(id, cfg, listener);
     let mdns = match mdns::spawn(name.clone()) {
         Ok(m) => {
             m.add_service(MdnsService {

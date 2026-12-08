@@ -235,6 +235,7 @@ pub struct Dialog {
     followup: Followup,
     pending: HashMap<PlayId, Pending>,
     sounds: Sounds,
+    wake_sound: bool,
     closing_earcon: bool,
     earcon_seq: u64,
     timer_ringing: bool,
@@ -247,7 +248,7 @@ pub struct Dialog {
     shown: Ui,
     /// pulsar's `error_shown`: the failed dialog's later states stay off the ring.
     error_shown: bool,
-    /// pulsar's `now - listen_started_ms < COMMAND_AFTER_WAKE_MS`.
+    /// Only a wake word opens the short window for standalone commands.
     command_window: bool,
     wake_dialog: bool,
     ring_stopped_in_dialog: bool,
@@ -271,6 +272,7 @@ impl Dialog {
             followup: Followup::default(),
             pending: HashMap::new(),
             sounds,
+            wake_sound: true,
             closing_earcon: false,
             earcon_seq: 0,
             timer_ringing: false,
@@ -292,6 +294,10 @@ impl Dialog {
             self.end_interaction(fx);
         }
         self.update_ui(fx);
+    }
+
+    pub fn set_wake_sound(&mut self, on: bool) {
+        self.wake_sound = on;
     }
 
     pub fn set_mic_enabled(&mut self, on: bool, fx: &mut impl Effects) {
@@ -702,8 +708,15 @@ impl Dialog {
         self.tts_played = false;
         self.followup = Followup::default();
         self.update_duck(fx);
-        if earcon && let Some(url) = self.sounds.start.clone() {
-            fx.play(Channel::Announce, vec![url]);
+        if earcon {
+            if self.wake_sound
+                && let Some(url) = self.sounds.start.clone()
+            {
+                fx.play(Channel::Announce, vec![url]);
+            } else if !self.wake_sound && self.closing_earcon {
+                // Without a start sound to replace it, a closing cue could leak into STT.
+                fx.stop_play(Channel::Announce);
+            }
         }
         // HA applies AnnounceFinished by forcing idle: an answer's report must not arrive over the
         // new dialog's listening state.
@@ -713,8 +726,12 @@ impl Dialog {
         self.arm_watchdog(fx);
         self.wake_dialog = !phrase.is_empty();
         self.ring_stopped_in_dialog = false;
-        self.command_window = true;
-        fx.arm(Timer::CommandWindow, COMMAND_AFTER_WAKE_MS);
+        self.command_window = self.wake_dialog;
+        if self.command_window {
+            fx.arm(Timer::CommandWindow, COMMAND_AFTER_WAKE_MS);
+        } else {
+            fx.cancel(Timer::CommandWindow);
+        }
     }
 
     fn is_current_run(&self, run: u64) -> bool {
@@ -2325,6 +2342,24 @@ mod tests {
     }
 
     #[test]
+    fn disabling_wake_sound_keeps_cancel_and_cuts_it_before_the_next_request() {
+        let mut r = Rig::loud();
+        r.d.set_wake_sound(false);
+        r.button();
+        assert_eq!(r.phase(), Phase::Listening);
+        assert!(r.fx.plays().is_empty());
+
+        r.button();
+        assert_eq!(r.fx.plays(), vec![sound(CANCEL)]);
+        r.clear();
+        assert!(r.wake("Алиса"));
+        assert!(r.fx.plays().is_empty());
+        assert!(
+            r.fx.index(&Call::StopPlay(Channel::Announce)) < r.fx.index(&Call::Streaming(true))
+        );
+    }
+
+    #[test]
     fn follow_up_turn_has_no_start_earcon() {
         let mut r = Rig::loud();
         r.start("");
@@ -3093,12 +3128,13 @@ mod tests {
     }
 
     #[test]
-    fn command_window_opens_at_every_run_start_until_its_timer() {
+    fn command_window_only_opens_for_the_wake_word() {
         let mut r = Rig::new(5);
         assert!(!r.d.after_wake());
         r.timer(Timer::CommandWindow);
         assert!(r.fx.calls.is_empty());
-        r.run_started();
+        assert!(r.wake("Алиса"));
+        r.ev(Va::RunStart, &[("url", URL)]);
         assert_eq!(
             r.fx.armed(Timer::CommandWindow),
             Some(COMMAND_AFTER_WAKE_MS)
@@ -3112,24 +3148,16 @@ mod tests {
         assert_eq!(r.phase(), Phase::Processing);
 
         let (mut r, tts) = Rig::speaking(5, true);
-        assert!(r.d.command_window);
-        assert!(!r.d.after_wake(), "speaking");
-        r.timer(Timer::CommandWindow);
         r.done(tts, true);
         assert_eq!(r.phase(), Phase::Listening);
-        assert!(r.d.after_wake(), "follow-up turn");
-        r.button();
-        assert!(r.d.command_window);
-        assert!(!r.d.after_wake(), "idle");
+        assert_eq!(r.fx.armed(Timer::CommandWindow), None);
+        assert!(!r.d.after_wake(), "follow-up turn");
 
         let mut r = Rig::new(5);
         let ann = r.announce(true);
         r.done(ann, true);
-        assert_eq!(
-            r.fx.armed(Timer::CommandWindow),
-            Some(COMMAND_AFTER_WAKE_MS)
-        );
-        assert!(r.d.after_wake(), "start_conversation");
+        assert_eq!(r.fx.armed(Timer::CommandWindow), None);
+        assert!(!r.d.after_wake(), "start_conversation");
     }
 
     #[test]
@@ -3180,15 +3208,15 @@ mod tests {
     }
 
     #[test]
-    fn past_the_window_only_stop_counts_and_cancels_the_dialog() {
+    fn only_stop_cancels_a_button_started_dialog() {
         for processing in [false, true] {
             for c in WORDS {
                 let mut r = Rig::loud();
-                r.run_started();
+                r.button();
+                r.ev(Va::RunStart, &[("url", URL)]);
                 if processing {
                     r.ev(Va::SttEnd, &[]);
                 }
-                r.timer(Timer::CommandWindow);
                 let phase = r.phase();
                 r.clear();
                 if c != VoiceCommand::Stop {

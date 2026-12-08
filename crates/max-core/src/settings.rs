@@ -19,6 +19,7 @@ pub const SAVE_DELAY_MS: u64 = 1000;
 pub struct Settings {
     pub viz: Viz,
     pub voice_indication: bool,
+    pub wake_sound: bool,
     pub mic_gain_db: u32,
     pub followup_s: u32,
     pub command_offset_ms: i32,
@@ -29,6 +30,7 @@ impl Default for Settings {
         Self {
             viz: Viz::Random,
             voice_indication: true,
+            wake_sound: true,
             mic_gain_db: DEFAULT_MIC_GAIN_DB,
             followup_s: DEFAULT_FOLLOWUP_S,
             command_offset_ms: 0,
@@ -59,6 +61,7 @@ impl Settings {
                 "voice_indication" => {
                     s.voice_indication = flag(value).unwrap_or(s.voice_indication)
                 }
+                "wake_sound" => s.wake_sound = flag(value).unwrap_or(s.wake_sound),
                 "mic_gain_db" => {
                     s.mic_gain_db = num().and_then(mic_gain_db).unwrap_or(s.mic_gain_db)
                 }
@@ -78,10 +81,11 @@ impl Settings {
 
     pub fn serialize(&self) -> String {
         format!(
-            "music_viz={}\nvoice_indication={}\nmic_gain_db={}\nfollowup_duration_s={}\n\
+            "music_viz={}\nvoice_indication={}\nwake_sound={}\nmic_gain_db={}\nfollowup_duration_s={}\n\
              command_start_offset_ms={}\n",
             self.viz.label(),
             u8::from(self.voice_indication),
+            u8::from(self.wake_sound),
             self.mic_gain_db,
             self.followup_s,
             self.command_offset_ms,
@@ -163,6 +167,7 @@ mod tests {
         Settings {
             viz: Viz::Fixed(Style::BarsCenter),
             voice_indication: false,
+            wake_sound: false,
             mic_gain_db: 0,
             followup_s: 3,
             command_offset_ms: -40,
@@ -183,6 +188,7 @@ mod tests {
         let d = Settings::default();
         assert_eq!(d.viz, Viz::Random);
         assert!(d.voice_indication);
+        assert!(d.wake_sound);
         assert_eq!(
             (d.mic_gain_db, d.followup_s, d.command_offset_ms),
             (36, 10, 0)

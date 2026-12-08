@@ -31,8 +31,9 @@ pulsar поддерживает Buildroot-станции (Миди, Лайт 2, 
   стиль не меняет.
 - **Музыка.** Станция — медиаплеер HA и Sendspin-плеер для Music Assistant, см.
   [«Music Assistant»](#music-assistant).
-- **Настройки.** «Music visualization», «Voice indication», «Microphone gain», «Follow-up
+- **Настройки.** «Music visualization», «Voice indication», «Wake sound», «Microphone gain», «Follow-up
   duration» и «Command start offset» хранятся на станции и переживают перезапуск и обновление.
+  «Wake sound» управляет звуком начала прослушивания после слова активации и по кнопке действия.
 - **Установка.** Установщик ставит демон с автозапуском и откатом на прошлую версию.
 
 План — [docs/architecture.md](docs/architecture.md#этапы).

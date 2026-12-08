@@ -97,8 +97,10 @@ impl Controller {
         if let Some(r) = &ring {
             r.set_voice_indication(settings.voice_indication);
         }
+        let mut dialog = Dialog::new(settings.followup_s, sounds.clone());
+        dialog.set_wake_sound(settings.wake_sound);
         Self {
-            dialog: Dialog::new(settings.followup_s, sounds.clone()),
+            dialog,
             fx: Fx {
                 api,
                 player,
@@ -239,6 +241,7 @@ impl Controller {
         api.publish_switch(SwitchId::NearestAnswers, false);
         let s = &self.settings;
         api.publish_switch(SwitchId::VoiceIndication, s.voice_indication);
+        api.publish_switch(SwitchId::WakeSound, s.wake_sound);
         api.publish_number(NumberId::MicGain, s.mic_gain_db as f32);
         api.publish_number(NumberId::FollowupDuration, s.followup_s as f32);
         api.publish_number(NumberId::CommandOffset, s.command_offset_ms as f32);
@@ -345,6 +348,12 @@ impl Controller {
                 self.dialog.on_link_lost(&mut self.fx);
             }
             ApiEvent::VoiceSubscribed(true) => {}
+            ApiEvent::ActiveWakeWords { request, id } => {
+                // The server only emits requests for the one model we already loaded.
+                self.fx
+                    .api
+                    .set_active_wake_words(Some(request), vec![id], None);
+            }
             ApiEvent::VoiceEvent { event, data } => {
                 let ev = va(event);
                 log_voice_event(ev, &data);
@@ -465,6 +474,11 @@ impl Controller {
                 if let Some(r) = &self.fx.ring {
                     r.set_voice_indication(on);
                 }
+            }
+            SwitchId::WakeSound => {
+                self.settings.wake_sound = on;
+                self.dialog.set_wake_sound(on);
+                self.store_settings();
             }
             _ => {}
         }

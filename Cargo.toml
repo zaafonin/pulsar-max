@@ -10,10 +10,10 @@ publish = false
 # pulsar crates come from an upstream tag; external dependencies are pinned exactly as in
 # satellite/Cargo.toml of that tag, so the build has one version of each.
 [workspace.dependencies]
-pulsar-core = { git = "https://github.com/Morvex885/pulsar", tag = "v0.6.1" }
-pulsar-esphome = { git = "https://github.com/Morvex885/pulsar", tag = "v0.6.1" }
-pulsar-lan = { git = "https://github.com/Morvex885/pulsar", tag = "v0.6.1" }
-pulsar-sendspin = { git = "https://github.com/Morvex885/pulsar", tag = "v0.6.1" }
+pulsar-core = { git = "https://github.com/Morvex885/pulsar", tag = "v0.7.1" }
+pulsar-esphome = { git = "https://github.com/Morvex885/pulsar", tag = "v0.7.1" }
+pulsar-lan = { git = "https://github.com/Morvex885/pulsar", tag = "v0.7.1" }
+pulsar-sendspin = { git = "https://github.com/Morvex885/pulsar", tag = "v0.7.1" }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "signal", "process", "io-util", "fs"] }
 log = { version = "=0.4.34", features = ["std"] }
 libc = "=0.2.191"

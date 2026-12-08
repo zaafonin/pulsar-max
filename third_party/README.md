@@ -4,6 +4,9 @@
 `aarch64-linux-android`. Подключены через `[patch]` в `Cargo.toml`; копию и запись `[patch]`
 удалить, когда правка попадёт в тег pulsar.
 
+`pulsar-core` и `pulsar-esphome` берутся из тега `v0.7.1`. Локальные копии `pulsar-lan` и
+`pulsar-sendspin` сохраняют реализацию `v0.6.1` для Android.
+
 `pulsar-lan` — копия `satellite/crates/pulsar-lan`:
 
 - `Cargo.toml`: `pulsar-core` из этого workspace вместо соседнего пути
